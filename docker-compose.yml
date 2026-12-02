@@ -10,7 +10,7 @@ services:
       - ./opentrader_data:/app/data
     environment:
       DATABASE_URL: file:/app/data/dev.db
-      ADMIN_PASSWORD: opentrader
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in the root .env file}
       HOST: 0.0.0.0
       PORT: 5000
   monolith:
