@@ -150,6 +150,115 @@ opentrader trade grid
 
 > To stop the live trading, run `opentrader stop`
 
+
+# Deployment
+
+## Run with PM2
+
+PM2 can supervise the built standalone server and restart it if the process exits. This runs the standalone server directly; do not combine PM2 with `opentrader up -d`, which starts a separate detached daemon process.
+
+1. Install the project dependencies and prepare the database:
+
+```bash
+pnpm install
+cp .env.example .env
+```
+
+Set a strong `ADMIN_PASSWORD` in `.env` before exposing the server. Then run:
+
+```bash
+pnpm exec moon run prisma:migrate
+pnpm exec moon run prisma:seed
+pnpm exec moon run :build
+npm install --global pm2
+```
+
+2. Start the server with the repository's PM2 process configuration:
+
+```bash
+pm2 start ecosystem.config.cjs
+pm2 status
+pm2 logs opentrader
+```
+
+The configuration runs `app/dist/standalone.mjs` from the `app` directory and loads environment variables from the root `.env` file. The standalone server defaults to `localhost:4000`; set `HOST=0.0.0.0` and `PORT=4000` in `.env` only when access from other machines is required.
+
+Stop or remove the process with:
+
+```bash
+pm2 stop opentrader
+pm2 delete opentrader
+```
+
+## Run with Docker Compose
+
+Docker Desktop or a Docker Engine with the Compose plugin is required. The public `dev` service builds the root `Dockerfile`:
+
+```bash
+cp .env.example .env
+```
+
+Change `ADMIN_PASSWORD` in `.env` to a strong value, then start the service:
+
+```bash
+docker compose up --build -d dev
+docker compose logs -f dev
+```
+
+Open [http://localhost:5000](http://localhost:5000). The service stores its SQLite database under `./opentrader_data`, which is mounted from the host so data remains available when the container is recreated.
+
+Stop the service with:
+
+```bash
+docker compose down
+```
+
+The `monolith` service uses `pro.Dockerfile` and requires access to the private `opentrader-pro` repository; it is not required for the public `dev` service.
+
+## Run in GitHub Codespaces
+
+Create a Codespace from the repository's `dev` branch using **Code → Codespaces → Create codespace**. The checked-in devcontainer configuration includes Docker-in-Docker and pnpm features.
+
+Verify the toolchain before installing dependencies:
+
+```bash
+node -v
+pnpm -v
+```
+
+Use Node.js 22.12 or newer and pnpm 10 or newer. From the repository root:
+
+```bash
+pnpm install
+cp .env.example .env
+```
+
+Set a strong `ADMIN_PASSWORD` in `.env`, then load the environment into the current shell before running the database tasks:
+
+```bash
+set -a
+. ./.env
+set +a
+
+pnpm exec moon run prisma:migrate
+pnpm exec moon run prisma:seed
+pnpm exec moon run :build
+```
+
+Start the daemon on an interface reachable through Codespaces port forwarding:
+
+```bash
+./bin/cli.sh up --host 0.0.0.0 --port 8000 --detach
+```
+
+Open port `8000` from the Codespaces **Ports** panel and keep its visibility private unless public access is intentional. Stop the daemon with:
+
+```bash
+./bin/cli.sh down
+```
+
+The optional `opentrader-pro` submodule is private and is not needed for the public CLI workflow.
+
 # Project structure
 
 - Strategies dir: [packages/bot-templates](/packages/bot-templates/src/templates)
